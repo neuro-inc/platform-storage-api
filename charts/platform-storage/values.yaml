@@ -24,6 +24,7 @@ platform:
   clusterName:
   authUrl:
   adminUrl:
+  useAdminPermissions: false
   eventsUrl: http://platform-events:8080/apis/events
   token: {}
 

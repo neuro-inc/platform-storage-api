@@ -6,6 +6,7 @@ from pathlib import Path, PurePath
 
 from apolo_events_client import EventsClientConfig
 from apolo_kube_client import KubeClientAuthType, KubeConfig
+from neuro_admin_client import parse_admin_base_url
 from yarl import URL
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,18 @@ class PlatformConfig:
     admin_url: URL | None
     token: str = field(repr=False)
     cluster_name: str
+    use_admin_permissions: bool = False
+
+    def __post_init__(self) -> None:
+        if not self.use_admin_permissions:
+            return
+        if not self.auth_url:
+            msg = "Configure NP_PLATFORM_AUTH_URL for request authentication."
+            raise ValueError(msg)
+        if self.admin_url is None:
+            msg = "Configure an HTTP or HTTPS Admin URL."
+            raise ValueError(msg)
+        parse_admin_base_url(self.admin_url)
 
 
 class StorageMode(enum.StrEnum):
@@ -167,14 +180,30 @@ class EnvironConfigFactory:
         return StorageServerConfig(port=port, keep_alive_timeout_s=keep_alive_timeout_s)
 
     def create_platform(self) -> PlatformConfig:
-        admin_url = self._get_url("NP_PLATFORM_ADMIN_URL")
-        if admin_url:
-            admin_url = admin_url / "apis/admin/v1"
+        auth_url = self._get_url("NP_PLATFORM_AUTH_URL")
+        admin_url_value = self._environ["NP_PLATFORM_ADMIN_URL"]
+        use_admin_permissions = self._environ.get(
+            "NP_STORAGE_USE_ADMIN_PERMISSIONS", "false"
+        )
+        if use_admin_permissions not in {"true", "false"}:
+            msg = "NP_STORAGE_USE_ADMIN_PERMISSIONS must be true or false."
+            raise ValueError(msg)
+        use_admin = use_admin_permissions == "true"
+        admin_url = None
+        if admin_url_value != "-":
+            admin_url = (
+                parse_admin_base_url(admin_url_value)
+                if use_admin
+                else URL(admin_url_value)
+            )
+            if admin_url:
+                admin_url = admin_url / "apis/admin/v1"
         return PlatformConfig(
-            auth_url=self._get_url("NP_PLATFORM_AUTH_URL"),
+            auth_url=auth_url,
             admin_url=admin_url,
             token=self._environ["NP_PLATFORM_TOKEN"],
             cluster_name=self._environ["NP_PLATFORM_CLUSTER_NAME"],
+            use_admin_permissions=use_admin,
         )
 
     def create_s3(self) -> S3Config:

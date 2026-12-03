@@ -59,6 +59,10 @@ spec:
         {{- end }}
         env:
           {{- include "platformStorage.env" . | nindent 10 }}
+          {{- if .Values.platform.useAdminPermissions }}
+          - name: NP_STORAGE_USE_ADMIN_PERMISSIONS
+            value: {{ .Values.platform.useAdminPermissions | quote }}
+          {{- end }}
           - name: NP_STORAGE_EVENTS_URL
             value: {{ .Values.platform.eventsUrl }}
           - name: NP_STORAGE_EVENTS_TOKEN

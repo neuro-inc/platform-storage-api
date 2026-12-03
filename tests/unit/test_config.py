@@ -5,6 +5,7 @@ from yarl import URL
 
 from platform_storage_api.config import (
     Config,
+    EnvironConfigFactory,
     StorageConfig,
     StorageMode,
     StorageServerConfig,
@@ -120,6 +121,7 @@ class TestConfig:
         assert config.storage.fs_local_thread_pool_size == 123
         assert config.platform.auth_url == URL("http://platform-auth")
         assert config.platform.admin_url == URL("http://platform-admin/apis/admin/v1")
+        assert not config.platform.use_admin_permissions
         assert config.platform.token == "test-token"
         assert config.platform.cluster_name == "test-cluster"
         assert config.s3.region == "us-east-1"
@@ -129,6 +131,39 @@ class TestConfig:
         )
         assert config.s3.bucket_name == "test-bucket"
         assert config.s3.key_prefix == "test-key-prefix"
+
+    @pytest.mark.parametrize(
+        ("setting", "auth_url", "admin_url", "error"),
+        [
+            ("yes", "http://auth", "http://admin", "must be true or false"),
+            ("true", "-", "http://admin", "Configure NP_PLATFORM_AUTH_URL"),
+            ("true", "http://auth", "-", "Configure an HTTP or HTTPS Admin URL"),
+            ("true", "http://auth", "relative", "must use HTTP or HTTPS"),
+            (
+                "true",
+                "http://auth",
+                "http://user:pass@admin",
+                "must not contain credentials",
+            ),
+            ("true", "http://auth", "http://admin?a=b", "must not contain a query"),
+            ("true", "http://auth", "http://admin?", "must not contain a query"),
+            ("true", "http://auth", "http://admin#", "must not contain a query"),
+        ],
+    )
+    def test_invalid_admin_permissions_config(
+        self, setting: str, auth_url: str, admin_url: str, error: str
+    ) -> None:
+        factory = EnvironConfigFactory(
+            {
+                "NP_PLATFORM_AUTH_URL": auth_url,
+                "NP_PLATFORM_ADMIN_URL": admin_url,
+                "NP_PLATFORM_TOKEN": TOKEN,
+                "NP_PLATFORM_CLUSTER_NAME": "test-cluster",
+                "NP_STORAGE_USE_ADMIN_PERMISSIONS": setting,
+            }
+        )
+        with pytest.raises(ValueError, match=error):
+            factory.create_platform()
 
     def test_events_group_is_cluster_scoped(self) -> None:
         environ = {
