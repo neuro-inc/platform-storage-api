@@ -19,6 +19,7 @@ import uvloop
 from aiohttp import web
 from aiohttp.web_request import Request
 from aiohttp.web_urldispatcher import AbstractRoute
+from neuro_admin_client import AdminClient
 from neuro_auth_client import AuthClient
 from neuro_auth_client.client import ClientAccessSubTreeView
 from neuro_auth_client.security import AuthScheme, setup_security
@@ -37,6 +38,7 @@ from .fs.local import (
 )
 from .project_deleter import ProjectDeleter
 from .security import (
+    ADMIN_CLIENT_KEY,
     AUTH_CLIENT_KEY,
     AbstractPermissionChecker,
     AuthAction,
@@ -874,6 +876,15 @@ async def create_app(config: Config) -> web.Application:
             )
 
             app[API_V1_KEY][AUTH_CLIENT_KEY] = auth_client
+            if config.platform.use_admin_permissions:
+                app[API_V1_KEY][
+                    ADMIN_CLIENT_KEY
+                ] = await exit_stack.enter_async_context(
+                    AdminClient(
+                        base_url=config.platform.admin_url,
+                        service_token=config.platform.token,
+                    )
+                )
 
             logger.info(
                 "Auth Client for Storage API Initialized. URL=%s",

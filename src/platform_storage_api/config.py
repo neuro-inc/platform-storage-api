@@ -33,6 +33,29 @@ class PlatformConfig:
     admin_url: URL | None
     token: str = field(repr=False)
     cluster_name: str
+    use_admin_permissions: bool = False
+
+    def __post_init__(self) -> None:
+        if not self.use_admin_permissions:
+            return
+        if not self.auth_url:
+            msg = "Configure NP_PLATFORM_AUTH_URL for request authentication."
+            raise ValueError(msg)
+        url = self.admin_url
+        if (
+            not url
+            or url.scheme not in {"http", "https"}
+            or not url.host
+            or url.user is not None
+            or url.password is not None
+            or url.query
+            or url.fragment
+        ):
+            msg = (
+                "Configure an HTTP or HTTPS Admin URL without credentials, "
+                "a query, or a fragment."
+            )
+            raise ValueError(msg)
 
 
 class StorageMode(enum.StrEnum):
@@ -167,14 +190,26 @@ class EnvironConfigFactory:
         return StorageServerConfig(port=port, keep_alive_timeout_s=keep_alive_timeout_s)
 
     def create_platform(self) -> PlatformConfig:
+        auth_url = self._get_url("NP_PLATFORM_AUTH_URL")
         admin_url = self._get_url("NP_PLATFORM_ADMIN_URL")
+        use_admin_permissions = self._environ.get(
+            "NP_STORAGE_USE_ADMIN_PERMISSIONS", "false"
+        )
+        if use_admin_permissions not in {"true", "false"}:
+            msg = "NP_STORAGE_USE_ADMIN_PERMISSIONS must be true or false."
+            raise ValueError(msg)
+        use_admin = use_admin_permissions == "true"
         if admin_url:
+            if use_admin and (admin_url.query or admin_url.fragment):
+                msg = "The Admin URL must not contain a query or a fragment."
+                raise ValueError(msg)
             admin_url = admin_url / "apis/admin/v1"
         return PlatformConfig(
-            auth_url=self._get_url("NP_PLATFORM_AUTH_URL"),
+            auth_url=auth_url,
             admin_url=admin_url,
             token=self._environ["NP_PLATFORM_TOKEN"],
             cluster_name=self._environ["NP_PLATFORM_CLUSTER_NAME"],
+            use_admin_permissions=use_admin,
         )
 
     def create_s3(self) -> S3Config:
