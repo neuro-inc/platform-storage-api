@@ -91,7 +91,7 @@ class PermissionChecker(AbstractPermissionChecker):
             username = await self._get_username_from_request(request)
             with _admin_evaluation():
                 missing = await admin_client.get_missing_user_permissions(
-                    username, [AdminPermission(uri, action)]
+                    username, [AdminPermission.from_raw_uri(uri, action)]
                 )
             if missing:
                 raise web.HTTPNotFound
@@ -123,7 +123,7 @@ class PermissionChecker(AbstractPermissionChecker):
 def _admin_evaluation() -> Iterator[None]:
     try:
         yield
-    except (ClientError, TimeoutError, ValueError, KeyError, TypeError) as exc:
+    except (ClientError, TimeoutError, ValueError) as exc:
         status = exc.status if isinstance(exc, ClientResponseError) else None
         logger.warning(
             "Admin could not evaluate permissions (%s, HTTP status %s)",
