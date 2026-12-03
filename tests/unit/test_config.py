@@ -138,9 +138,16 @@ class TestConfig:
             ("yes", "http://auth", "http://admin", "must be true or false"),
             ("true", "-", "http://admin", "Configure NP_PLATFORM_AUTH_URL"),
             ("true", "http://auth", "-", "Configure an HTTP or HTTPS Admin URL"),
-            ("true", "http://auth", "relative", "Configure an HTTP or HTTPS Admin URL"),
-            ("true", "http://auth", "http://user:pass@admin", "without credentials"),
+            ("true", "http://auth", "relative", "must use HTTP or HTTPS"),
+            (
+                "true",
+                "http://auth",
+                "http://user:pass@admin",
+                "must not contain credentials",
+            ),
             ("true", "http://auth", "http://admin?a=b", "must not contain a query"),
+            ("true", "http://auth", "http://admin?", "must not contain a query"),
+            ("true", "http://auth", "http://admin#", "must not contain a query"),
         ],
     )
     def test_invalid_admin_permissions_config(

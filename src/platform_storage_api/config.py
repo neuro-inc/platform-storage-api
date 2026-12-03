@@ -6,6 +6,7 @@ from pathlib import Path, PurePath
 
 from apolo_events_client import EventsClientConfig
 from apolo_kube_client import KubeClientAuthType, KubeConfig
+from neuro_admin_client import parse_admin_base_url
 from yarl import URL
 
 logger = logging.getLogger(__name__)
@@ -41,21 +42,10 @@ class PlatformConfig:
         if not self.auth_url:
             msg = "Configure NP_PLATFORM_AUTH_URL for request authentication."
             raise ValueError(msg)
-        url = self.admin_url
-        if (
-            not url
-            or url.scheme not in {"http", "https"}
-            or not url.host
-            or url.user is not None
-            or url.password is not None
-            or url.query
-            or url.fragment
-        ):
-            msg = (
-                "Configure an HTTP or HTTPS Admin URL without credentials, "
-                "a query, or a fragment."
-            )
+        if self.admin_url is None:
+            msg = "Configure an HTTP or HTTPS Admin URL."
             raise ValueError(msg)
+        parse_admin_base_url(self.admin_url)
 
 
 class StorageMode(enum.StrEnum):
@@ -191,7 +181,7 @@ class EnvironConfigFactory:
 
     def create_platform(self) -> PlatformConfig:
         auth_url = self._get_url("NP_PLATFORM_AUTH_URL")
-        admin_url = self._get_url("NP_PLATFORM_ADMIN_URL")
+        admin_url_value = self._environ["NP_PLATFORM_ADMIN_URL"]
         use_admin_permissions = self._environ.get(
             "NP_STORAGE_USE_ADMIN_PERMISSIONS", "false"
         )
@@ -199,11 +189,15 @@ class EnvironConfigFactory:
             msg = "NP_STORAGE_USE_ADMIN_PERMISSIONS must be true or false."
             raise ValueError(msg)
         use_admin = use_admin_permissions == "true"
-        if admin_url:
-            if use_admin and (admin_url.query or admin_url.fragment):
-                msg = "The Admin URL must not contain a query or a fragment."
-                raise ValueError(msg)
-            admin_url = admin_url / "apis/admin/v1"
+        admin_url = None
+        if admin_url_value != "-":
+            admin_url = (
+                parse_admin_base_url(admin_url_value)
+                if use_admin
+                else URL(admin_url_value)
+            )
+            if admin_url:
+                admin_url = admin_url / "apis/admin/v1"
         return PlatformConfig(
             auth_url=auth_url,
             admin_url=admin_url,
