@@ -1,0 +1,10 @@
+{
+  "source_revision": "209a954e57ac2ddb0d9d4d2cfb6fcf0370fab9a8",
+  "chart_version": "27.1.0-dev.53189671097",
+  "charts": [
+    {
+      "name": "platform-storage",
+      "sha256": "dc2ef029e707bcfa691feb50c37c5b6815ec438d6b268efac5b8dfa9b0a5a52c"
+    }
+  ]
+}
